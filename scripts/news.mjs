@@ -19,7 +19,7 @@ export function parse(h, now = Date.now()) {
 if (process.argv[1]?.endsWith('news.mjs')) {
   let old = { items: [] }; try { old = JSON.parse(readFileSync('news.json', 'utf8')); } catch {}
   let items = [];
-  try { const r = await fetch(URL_, { signal: AbortSignal.timeout(40000) }); console.log('HTTP', r.status); if (r.ok) items = parse(await r.text()); } catch (e) { console.log('ดึงไม่สำเร็จ', e.message, e.cause?.code || ''); }
+  try { const r = await fetch(URL_, { signal: AbortSignal.timeout(40000) }); console.log('HTTP', r.status); const h = await r.text(); if (r.ok) items = parse(h); if (!items.length) console.log('DEBUG', h.length, (h.match(/<title>[^<]*/)||[''])[0], (h.match(/eael-grid-post-link/g)||[]).length, (h.match(/<time/g)||[]).length, h.slice(Math.max(0,h.indexOf('eael-grid-post-link')-40)).slice(0,500).replace(/\s+/g,' ')); } catch (e) { console.log('ดึงไม่สำเร็จ', e.message, e.cause?.code || ''); }
   console.log('ได้', items.length, 'ข่าว');
   if (!items.length) { console.log('คงข่าวชุดเดิมไว้'); process.exitCode = 1; }
   else writeFileSync('news.json', JSON.stringify({ updated: new Date().toISOString(), source: URL_, items }, null, 1) + '\n');
