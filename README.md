@@ -1,1 +1,3 @@
-# allstarmykel-bot.github.io
+# แผนไทยใกล้บ้าน
+
+หน้าแรกของ https://allstarmykel-bot.github.io/ ลิงก์ไปยังเว็บแพทย์แผนไทย อบจ.มหาสารคาม

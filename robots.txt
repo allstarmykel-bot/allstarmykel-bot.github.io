@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://allstarmykel-bot.github.io/thamnaifan-legal/thaimed/sitemap.xml
