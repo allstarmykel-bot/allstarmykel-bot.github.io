@@ -1,3 +1,0 @@
-for (const u of ['https://www.hfocus.org/robots.txt','https://www.hfocus.org/rss.xml','https://www.hfocus.org/feed','https://www.hfocus.org/tags/'+encodeURIComponent('แพทย์แผนไทย'),'https://www.hfocus.org/tag/'+encodeURIComponent('แพทย์แผนไทย'),'https://www.hfocus.org/sitemap.xml','https://www.hfocus.org/']) {
-  try { const r = await fetch(u, { signal: AbortSignal.timeout(20000) }); const t = await r.text(); console.log('PROBE', u.slice(0,60), r.status, r.headers.get('content-type'), t.length, (t.match(/แผนไทย/g)||[]).length, u.includes('robots') ? t.replace(/\s+/g,' ').slice(0,900) : t.replace(/\s+/g,' ').slice(0,200)); } catch (e) { console.log('PROBE', u.slice(0,60), 'ERR', e.message); }
-}

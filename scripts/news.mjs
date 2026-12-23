@@ -1,26 +1,25 @@
-// ดึงหัวข้อข่าวแพทย์แผนไทยจากหน้าสื่อความรู้ของกรมการแพทย์แผนไทยฯ เก็บเฉพาะหัวข้อ วันที่ และลิงก์ ลง news.json
+// เติมหัวข้อข่าวแพทย์แผนไทยใหม่จาก RSS ของ Hfocus ลง news.json วันละครั้ง (เก็บเฉพาะหัวข้อ วันที่ แหล่งข่าว ลิงก์)
+// เพิ่มหรือลบข่าวเองได้ที่ news.json: d = วันที่ (ค.ศ.), t = หัวข้อ, s = แหล่งข่าว, u = ลิงก์, x = วันสุดท้ายที่ให้แสดง (ไม่ใส่ก็ได้)
 import { readFileSync, writeFileSync } from 'node:fs';
-const URL_ = 'https://www.dtam.moph.go.th/health-knowledge-set/';
-const SKIP = /กัญชา|จริยธรรม|สมัคร|จัดซื้อ|จัดจ้าง|ประกวดราคา|พ\.ร\.บ|กฎหมาย|ดำเนินคดี|ร้องเรียน|ITA|รายงานผล|ยาเสพติด/i;
-const MON = ['January','February','March','April','May','June','July','August','September','October','November','December'];
-export function parse(h, now = Date.now()) {
-  const re = /<a class="eael-grid-post-link" href="(https:\/\/www\.dtam\.moph\.go\.th\/[a-z-]+\/\d+\/)" title="([^"]*)"[\s\S]*?<time datetime="([A-Za-z]+) (\d+), (\d{4})"/g;
-  const out = [], seen = new Set(); let m;
-  while ((m = re.exec(h))) {
-    const t = m[2].replace(/&#(\d+);/g, (_, n) => String.fromCharCode(+n)).replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim();
-    const mo = MON.indexOf(m[3]) + 1, y = +m[5] > 2400 ? +m[5] - 543 : +m[5];
-    if (!mo || !t || seen.has(m[1]) || SKIP.test(t)) continue; seen.add(m[1]);
-    const d = `${y}-${String(mo).padStart(2, '0')}-${m[4].padStart(2, '0')}`, age = (now - Date.parse(d + 'T00:00:00+07:00')) / 864e5;
-    if (age > 200 || (/เชิญ|แถลงข่าว/.test(t) && age > 30)) continue;
-    out.push({ d, t: t.slice(0, 130), u: m[1] });
-  }
-  return out.sort((a, b) => b.d.localeCompare(a.d)).slice(0, 8);
+const RSS = 'https://www.hfocus.org/rss.xml';
+const WANT = /แผนไทย|นวดไทย|สมุนไพร|แพทย์พื้นบ้าน|หมอพื้นบ้าน|ภูมิปัญญาไทย/;
+const SKIP = /กัญชา|กระท่อม|พ\.ร\.บ|กฎหมาย|คดี|ร้องเรียน|เถื่อน|อนาจาร|ลวนลาม|เสียชีวิต|ตาย|จับกุม|บุกจับ|ผิดกฎ|สมัคร|จัดซื้อ|ประท้วง|คัดค้าน|ลาออก/;
+const un = t => t.replace(/<!\[CDATA\[|\]\]>/g, '').replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16))).replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(+n)).replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim();
+export function parse(xml) {
+  return [...xml.matchAll(/<item>([\s\S]*?)<\/item>/g)].map(([, b]) => {
+    const g = k => un((b.match(new RegExp(`<${k}[^>]*>([\\s\\S]*?)</${k}>`)) || [])[1] || '');
+    const at = Date.parse(g('pubDate')); return { d: isNaN(at) ? '' : new Date(at + 7 * 36e5).toISOString().slice(0, 10), t: g('title').slice(0, 140), s: 'Hfocus', u: g('link') };
+  }).filter(x => x.d && x.t && /^https:\/\/www\.hfocus\.org\/content\//.test(x.u));
+}
+export function merge(old, fresh, today) {
+  const seen = new Set(old.map(x => x.u)), add = fresh.filter(x => WANT.test(x.t) && !SKIP.test(x.t) && !seen.has(x.u));
+  const live = [...old, ...add].filter(x => (!x.x || x.x >= today) && (Date.parse(today) - Date.parse(x.d)) / 864e5 <= 200).sort((a, b) => b.d.localeCompare(a.d));
+  return { add: add.length, items: live.length >= 3 ? live.slice(0, 12) : old };
 }
 if (process.argv[1]?.endsWith('news.mjs')) {
-  let old = { items: [] }; try { old = JSON.parse(readFileSync('news.json', 'utf8')); } catch {}
-  let items = [];
-  try { const r = await fetch(URL_, { signal: AbortSignal.timeout(40000) }); console.log('HTTP', r.status); const h = await r.text(); if (r.ok) items = parse(h); if (!items.length) console.log('DEBUG', h.length, (h.match(/<title>[^<]*/)||[''])[0], (h.match(/eael-grid-post-link/g)||[]).length, (h.match(/<time/g)||[]).length, h.slice(Math.max(0,h.indexOf('eael-grid-post-link')-40)).slice(0,500).replace(/\s+/g,' ')); } catch (e) { console.log('ดึงไม่สำเร็จ', e.message, e.cause?.code || ''); }
-  console.log('ได้', items.length, 'ข่าว');
-  if (!items.length) { console.log('คงข่าวชุดเดิมไว้'); process.exitCode = 1; }
-  else writeFileSync('news.json', JSON.stringify({ updated: new Date().toISOString(), source: URL_, items }, null, 1) + '\n');
+  const cur = JSON.parse(readFileSync('news.json', 'utf8')), today = new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 10);
+  let fresh = [];
+  try { const r = await fetch(RSS, { signal: AbortSignal.timeout(40000) }); if (r.ok) fresh = parse(await r.text()); console.log('RSS', r.status, 'อ่านได้', fresh.length, 'ข่าว'); } catch (e) { console.log('ดึงไม่สำเร็จ', e.message); }
+  const m = merge(cur.items, fresh, today); console.log('ข่าวใหม่ที่เกี่ยวกับแผนไทย', m.add, 'รวมแสดง', m.items.length);
+  writeFileSync('news.json', JSON.stringify({ updated: today, items: m.items }, null, 1) + '\n');
 }
